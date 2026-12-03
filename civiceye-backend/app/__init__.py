@@ -92,8 +92,24 @@ def _register_cli(app: Flask):
                 "Set SUPER_ADMIN_EMAIL, SUPER_ADMIN_NAME, and SUPER_ADMIN_PASSWORD (min 8 chars) in the environment."
             )
 
-        if User.query.filter_by(email=email).first():
-            raise click.ClickException(f"User {email} already exists.")
+        # Deactivate any other administrator/super_admin accounts so only SUPER_ADMIN_EMAIL is active
+        others = User.query.filter(
+            User.role.in_(["administrator", "super_admin"]),
+            User.email != email,
+        ).all()
+        for other in others:
+            other.account_status = "suspended"
+
+        existing = User.query.filter_by(email=email).first()
+        if existing:
+            existing.full_name = name
+            existing.password_hash = hash_password(password)
+            existing.role = "super_admin"
+            existing.account_status = "active"
+            existing.email_verified = True
+            db.session.commit()
+            click.echo(f"Synchronized super_admin account for {email}.")
+            return
 
         admin = User(
             full_name=name,
