@@ -109,6 +109,12 @@ def _call_gemini_structured(
                 last_error = exc
             except Exception as exc:
                 last_error = exc
+                current_app.logger.warning(
+                    "Gemini model %s failed (%s): %s",
+                    model_name,
+                    type(exc).__name__,
+                    str(exc)[:300],
+                )
                 # Retry next candidate model on transient 503/404 model unavailability
                 break
 
@@ -123,7 +129,10 @@ def _call_gemini_structured(
     raise AppError(
         message="AI analysis is temporarily unavailable. You can still submit your complaint manually.",
         code="AI_SERVICE_UNAVAILABLE",
-        details={"reason": type(last_error).__name__ if last_error else "Unknown"},
+        details={
+            "reason": type(last_error).__name__ if last_error else "Unknown",
+            "detail": str(last_error)[:240] if last_error else "",
+        },
         status_code=503,
     )
 
