@@ -25,7 +25,10 @@ def resolve_seed_csv_path(explicit_path: str | None = None) -> Path:
     env_path = os.getenv("AUTHORITY_SEED_CSV_PATH")
     if env_path:
         return Path(env_path)
-    # civiceye-backend/app/services/authority_seed_service.py -> repo root is parents[3]
+    # Check civiceye-backend/assets first (Railway standalone deploy), then repo root assets/
+    backend_candidate = Path(__file__).resolve().parents[2] / "assets" / "civiceye_punjab_authority_directory_seed.csv"
+    if backend_candidate.exists():
+        return backend_candidate
     repo_root = Path(__file__).resolve().parents[3]
     candidate = repo_root / "assets" / "civiceye_punjab_authority_directory_seed.csv"
     if candidate.exists():

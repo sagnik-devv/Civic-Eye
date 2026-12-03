@@ -1,0 +1,8 @@
+[build]
+builder = "RAILPACK"
+
+[deploy]
+startCommand = "flask --app run.py db upgrade && flask --app run.py import-punjab-districts && flask --app run.py seed-authorities && flask --app run.py verify-seeded-authorities && gunicorn --bind 0.0.0.0:$PORT --workers 2 --timeout 120 run:app"
+healthcheckPath = "/api/v1/health"
+healthcheckTimeout = 120
+restartPolicyType = "ON_FAILURE"
