@@ -1,5 +1,6 @@
 import io
 import json
+import time
 from typing import Type, TypeVar
 from flask import current_app
 from google import genai
@@ -28,8 +29,9 @@ LANGUAGE_NAMES = {
 
 FALLBACK_GEMINI_MODELS = [
     "gemini-flash-lite-latest",
-    "gemini-2.5-flash-lite",
-    "gemini-flash-latest",
+    "gemini-3.1-flash-lite-preview",
+    "gemini-3-flash-preview",
+    "gemma-4-26b-a4b-it",
 ]
 
 
@@ -109,13 +111,17 @@ def _call_gemini_structured(
                 last_error = exc
             except Exception as exc:
                 last_error = exc
+                err_text = str(exc)[:300]
                 current_app.logger.warning(
                     "Gemini model %s failed (%s): %s",
                     model_name,
                     type(exc).__name__,
-                    str(exc)[:300],
+                    err_text,
                 )
-                # Retry next candidate model on transient 503/404 model unavailability
+                if "503" in err_text or "UNAVAILABLE" in err_text:
+                    time.sleep(0.8)
+                    continue
+                # Move immediately to next candidate model on 404/429
                 break
 
     if isinstance(last_error, (ValidationError, json.JSONDecodeError)):

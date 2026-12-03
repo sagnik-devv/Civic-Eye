@@ -132,12 +132,51 @@ function ReportIssueContent() {
     );
   }
 
+  const compressImageForAi = (file: File): Promise<Blob> => {
+    return new Promise((resolve) => {
+      const img = new Image();
+      const url = URL.createObjectURL(file);
+      img.onload = () => {
+        URL.revokeObjectURL(url);
+        const maxDim = 1024;
+        let { width, height } = img;
+        if (width > maxDim || height > maxDim) {
+          const ratio = Math.min(maxDim / width, maxDim / height);
+          width = Math.round(width * ratio);
+          height = Math.round(height * ratio);
+        }
+        const canvas = document.createElement("canvas");
+        canvas.width = width;
+        canvas.height = height;
+        const ctx = canvas.getContext("2d");
+        if (!ctx) {
+          resolve(file);
+          return;
+        }
+        ctx.drawImage(img, 0, 0, width, height);
+        canvas.toBlob(
+          (blob) => resolve(blob || file),
+          "image/jpeg",
+          0.8
+        );
+      };
+      img.onerror = () => {
+        URL.revokeObjectURL(url);
+        resolve(file);
+      };
+      img.src = url;
+    });
+  };
+
   const runGeminiAnalysis = async () => {
     setAiError(null);
     setAnalyzing(true);
     try {
       const form = new FormData();
-      if (imageFile) form.append("image", imageFile);
+      if (imageFile) {
+        const compressed = await compressImageForAi(imageFile);
+        form.append("image", compressed, "issue.jpg");
+      }
       form.append(
         "description",
         description.trim() || title.trim() || "Analyse this civic infrastructure issue."
