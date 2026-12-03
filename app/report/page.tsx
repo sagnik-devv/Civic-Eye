@@ -1,6 +1,6 @@
 "use client";
 
-import React, { Suspense, useMemo, useState } from "react";
+import React, { Suspense, useMemo, useRef, useState } from "react";
 import dynamic from "next/dynamic";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
@@ -111,16 +111,20 @@ function ReportIssueContent() {
   const [submittedComplaint, setSubmittedComplaint] = useState<ApiComplaint | null>(null);
   const [error, setError] = useState("");
   const [listening, setListening] = useState(false);
+  const [transcribing, setTranscribing] = useState(false);
+  const mediaRecorderRef = useRef<MediaRecorder | null>(null);
+  const audioChunksRef = useRef<Blob[]>([]);
   const [duplicateMatches, setDuplicateMatches] = useState<DuplicateMatch[]>([]);
   const [checkingDuplicates, setCheckingDuplicates] = useState(false);
   const [duplicateConfirmed, setDuplicateConfirmed] = useState(false);
+  const [locating, setLocating] = useState(false);
 
   if (!user) {
     return (
       <div className="container" style={{ maxWidth: "680px" }}>
         <EmptyState
           title="Sign in required to submit a complaint"
-          description="CivicEye stores your complaint in PostgreSQL under your verified citizen account so you can track real status updates."
+          description="Sign in to your CivicEye account to submit a report and track official status updates."
           actionLabel={t.nav.signIn}
           actionHref="/login"
         />
@@ -150,12 +154,12 @@ function ReportIssueContent() {
       if (!description && res.data.analysis.description) {
         setDescription(res.data.analysis.description);
       }
-      addToast("Gemini AI analysis completed.", "success");
+      addToast("AI issue assessment completed.", "success");
     } catch (err) {
       const msg =
         err instanceof Error
           ? err.message
-          : "Gemini AI service is unavailable. You can still submit without AI analysis.";
+          : "AI assessment is temporarily unavailable. You can still submit your complaint manually.";
       setAiError(msg);
       addToast(msg, "error");
     } finally {
@@ -168,59 +172,131 @@ function ReportIssueContent() {
       addToast("Geolocation is not supported by your browser.", "error");
       return;
     }
+    setLocating(true);
     navigator.geolocation.getCurrentPosition(
       (pos) => {
-        setLatitude(Number(pos.coords.latitude.toFixed(5)));
-        setLongitude(Number(pos.coords.longitude.toFixed(5)));
-        addToast("GPS coordinates captured.", "success");
+        const lat = Number(pos.coords.latitude.toFixed(5));
+        const lng = Number(pos.coords.longitude.toFixed(5));
+        setLatitude(lat);
+        setLongitude(lng);
+
+        // Match nearest Punjab district
+        let nearest = PUNJAB_DISTRICTS[0];
+        let bestDistSq = Infinity;
+        for (const d of PUNJAB_DISTRICTS) {
+          const dSq = (d.latitude - lat) ** 2 + (d.longitude - lng) ** 2;
+          if (dSq < bestDistSq) {
+            bestDistSq = dSq;
+            nearest = d;
+          }
+        }
+        const matchedDbDistrict = districts.find(
+          (d) => d.district_name.toLowerCase() === nearest.name.toLowerCase()
+        );
+        if (matchedDbDistrict) {
+          setDistrictId(matchedDbDistrict.id);
+        }
+
+        const inPunjab = lat >= 29.4 && lat <= 32.7 && lng >= 73.7 && lng <= 77.0;
+        addToast(
+          inPunjab
+            ? `GPS pin set (${lat}, ${lng}) · Nearest district: ${nearest.name}.`
+            : `GPS pin set (${lat}, ${lng}). Adjust pin or district if reporting for Punjab.`,
+          "success"
+        );
+        setLocating(false);
       },
-      () => {
-        addToast("Location permission denied. Pin your location manually on the map.", "info");
-      }
+      (err) => {
+        setLocating(false);
+        const msg =
+          err.code === err.PERMISSION_DENIED
+            ? "Location permission denied. Click or drag the pin on the map."
+            : "Could not acquire GPS fix. Click or drag the pin on the map.";
+        addToast(msg, "info");
+      },
+      { enableHighAccuracy: true, timeout: 12000, maximumAge: 0 }
     );
   };
 
-  const handleVoiceInput = () => {
+  const handleVoiceInput = async () => {
     if (typeof window === "undefined") return;
-    const SpeechRec =
-      (window as unknown as { SpeechRecognition?: new () => unknown; webkitSpeechRecognition?: new () => unknown }).SpeechRecognition ||
-      (window as unknown as { webkitSpeechRecognition?: new () => unknown }).webkitSpeechRecognition;
 
-    if (!SpeechRec) {
-      addToast("Voice dictation is not supported in this browser. Please type your description.", "info");
+    // Stop active recording -> triggers onstop transcription
+    if (listening && mediaRecorderRef.current) {
+      mediaRecorderRef.current.stop();
+      setListening(false);
       return;
     }
 
-    const recognition = new SpeechRec() as {
-      lang: string;
-      interimResults: boolean;
-      maxAlternatives: number;
-      onresult: ((e: { results: ArrayLike<ArrayLike<{ transcript: string }>> }) => void) | null;
-      onerror: (() => void) | null;
-      onend: (() => void) | null;
-      start: () => void;
-    };
+    if (!navigator.mediaDevices?.getUserMedia || typeof MediaRecorder === "undefined") {
+      addToast("Microphone recording is not supported in this browser. Please type your description.", "info");
+      return;
+    }
 
-    recognition.lang = language === "pa" ? "pa-IN" : language === "hi" ? "hi-IN" : "en-IN";
-    recognition.interimResults = false;
-    recognition.maxAlternatives = 1;
-    setListening(true);
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      const preferredMime = MediaRecorder.isTypeSupported("audio/webm")
+        ? "audio/webm"
+        : MediaRecorder.isTypeSupported("audio/mp4")
+        ? "audio/mp4"
+        : "";
+      const recorder = preferredMime
+        ? new MediaRecorder(stream, { mimeType: preferredMime })
+        : new MediaRecorder(stream);
 
-    recognition.onresult = (event) => {
-      const transcript = event.results?.[0]?.[0]?.transcript || "";
-      if (transcript) {
-        setDescription((prev) => (prev ? `${prev.trim()} ${transcript}` : transcript));
-        addToast("Voice transcript added. Please review and edit before submitting.", "success");
-      }
-    };
-    recognition.onerror = () => {
+      audioChunksRef.current = [];
+      mediaRecorderRef.current = recorder;
+
+      recorder.ondataavailable = (ev) => {
+        if (ev.data && ev.data.size > 0) {
+          audioChunksRef.current.push(ev.data);
+        }
+      };
+
+      recorder.onstop = async () => {
+        stream.getTracks().forEach((track) => track.stop());
+        const mimeType = recorder.mimeType || "audio/webm";
+        const blob = new Blob(audioChunksRef.current, { type: mimeType });
+        if (blob.size < 500) {
+          addToast("No speech was recorded. Please try speaking a little longer.", "info");
+          return;
+        }
+
+        setTranscribing(true);
+        try {
+          const ext = mimeType.includes("mp4") ? "mp4" : "webm";
+          const form = new FormData();
+          form.append("audio", blob, `voice-report.${ext}`);
+          form.append("language", language);
+
+          const res = await apiRequest<{ transcript: string }>("/ai/transcribe", {
+            method: "POST",
+            body: form,
+          });
+          const text = (res.data.transcript || "").trim();
+          if (text) {
+            setDescription((prev) => (prev ? `${prev.trim()} ${text}` : text));
+            addToast("Voice transcript added. Please review and edit before submitting.", "success");
+          } else {
+            addToast("No speech could be detected in the recording.", "info");
+          }
+        } catch (err) {
+          addToast(
+            err instanceof Error ? err.message : "Could not transcribe voice recording. Please try again.",
+            "error"
+          );
+        } finally {
+          setTranscribing(false);
+        }
+      };
+
+      recorder.start();
+      setListening(true);
+      addToast("Recording started. Speak clearly, then click 'Stop & Transcribe'.", "info");
+    } catch {
       setListening(false);
-      addToast("Could not capture voice input. Please try again or type manually.", "error");
-    };
-    recognition.onend = () => {
-      setListening(false);
-    };
-    recognition.start();
+      addToast("Microphone permission was denied. Allow mic access in your browser or type manually.", "info");
+    }
   };
 
   const goNext = async () => {
@@ -302,8 +378,8 @@ function ReportIssueContent() {
         } catch (imgErr) {
           addToast(
             imgErr instanceof Error
-              ? `Complaint saved as draft, but S3 upload failed: ${imgErr.message}`
-              : "S3 image upload failed.",
+              ? `Complaint saved as draft, but photo upload failed: ${imgErr.message}`
+              : "Photo upload failed.",
             "error"
           );
         }
@@ -455,7 +531,7 @@ function ReportIssueContent() {
                   </h2>
                   <Button type="button" variant="primary" size="sm" disabled={analyzing} onClick={runGeminiAnalysis}>
                     <SparklesIcon size={15} />
-                    {analyzing ? "Analysing with Gemini..." : "Run Gemini AI Analysis"}
+                    {analyzing ? "Analysing Issue..." : "Run AI Assessment"}
                   </Button>
                 </div>
 
@@ -482,7 +558,7 @@ function ReportIssueContent() {
                     </div>
                     {aiResult.analysis.is_civic_issue === false && (
                       <div style={{ color: "#9a3412", fontSize: "0.85rem", fontWeight: 600 }}>
-                        Note: Gemini flagged this as possibly non-civic. Please verify before submitting.
+                        Note: This submission may not appear to be a civic issue. Please verify before submitting.
                       </div>
                     )}
                     <p style={{ fontSize: "0.9rem" }}>{aiResult.analysis.citizen_summary || aiResult.analysis.description}</p>
@@ -531,9 +607,9 @@ function ReportIssueContent() {
                   <h2 style={{ fontSize: "1.25rem", fontWeight: 800, color: "var(--forest-ink)" }}>
                     {t.report.step3Title}
                   </h2>
-                  <Button type="button" variant="secondary" size="sm" onClick={handleUseCurrentLocation}>
+                  <Button type="button" variant="secondary" size="sm" disabled={locating} onClick={handleUseCurrentLocation}>
                     <MapPinIcon size={15} />
-                    {t.report.useCurrentLocation}
+                    {locating ? "Detecting GPS..." : t.report.useCurrentLocation}
                   </Button>
                 </div>
 
@@ -546,7 +622,18 @@ function ReportIssueContent() {
                       id="pb-district"
                       className="select"
                       value={effectiveDistrictId}
-                      onChange={(e) => setDistrictId(e.target.value)}
+                      onChange={(e) => {
+                        const nextId = e.target.value;
+                        setDistrictId(nextId);
+                        const distObj = districts.find((d) => d.id === nextId);
+                        const ref = PUNJAB_DISTRICTS.find(
+                          (d) => d.name.toLowerCase() === (distObj?.district_name || "").toLowerCase()
+                        );
+                        if (ref) {
+                          setLatitude(ref.latitude);
+                          setLongitude(ref.longitude);
+                        }
+                      }}
                     >
                       {districts.length === 0 && <option value="">No districts loaded</option>}
                       {districts.map((d) => (
@@ -638,7 +725,7 @@ function ReportIssueContent() {
                     <button
                       type="button"
                       onClick={handleVoiceInput}
-                      disabled={listening}
+                      disabled={transcribing}
                       style={{
                         display: "inline-flex",
                         alignItems: "center",
@@ -650,10 +737,14 @@ function ReportIssueContent() {
                         color: "var(--forest-ink)",
                         fontSize: "0.78rem",
                         fontWeight: 700,
-                        cursor: "pointer",
+                        cursor: transcribing ? "wait" : "pointer",
                       }}
                     >
-                      {listening ? "Listening..." : "🎙 Voice Input"}
+                      {transcribing
+                        ? "Transcribing..."
+                        : listening
+                        ? "⏹ Stop & Transcribe"
+                        : "🎙 Voice Input"}
                     </button>
                   </div>
                   <textarea

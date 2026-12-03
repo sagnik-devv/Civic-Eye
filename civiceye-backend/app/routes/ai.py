@@ -21,6 +21,7 @@ from app.services.gemini_service import (
     generate_assistant_reply,
     generate_operational_summary,
     generate_period_report,
+    transcribe_civic_audio,
 )
 from app.services.image_service import validate_image_bytes
 from app.utils.responses import success_response
@@ -99,6 +100,53 @@ def analyze_safety():
             "severity_reason": parsed.severity_reason,
             "safety_concerns": parsed.safety_concerns,
             "recommended_action": parsed.recommended_action,
+        },
+    )
+
+
+@ai_bp.post("/transcribe")
+@require_auth
+def transcribe_audio():
+    """Transcribes uploaded voice recording for a civic complaint via Gemini."""
+    audio_file = request.files.get("audio")
+    if not audio_file:
+        raise AppError("An audio recording file is required.", "VALIDATION_ERROR", 422)
+
+    raw = audio_file.read()
+    if not raw:
+        raise AppError("Audio recording is empty.", "VALIDATION_ERROR", 422)
+    if len(raw) > 10 * 1024 * 1024:
+        raise AppError("Audio recording exceeds 10MB limit.", "VALIDATION_ERROR", 422)
+
+    mime = (audio_file.mimetype or "audio/webm").split(";")[0].strip().lower()
+    allowed_audio = {
+        "audio/webm",
+        "audio/ogg",
+        "audio/mp4",
+        "audio/mpeg",
+        "audio/mp3",
+        "audio/wav",
+        "audio/x-wav",
+        "audio/x-m4a",
+        "video/webm",
+    }
+    if mime not in allowed_audio:
+        raise AppError(f"Unsupported audio format: {mime}.", "VALIDATION_ERROR", 422)
+    if mime == "video/webm":
+        mime = "audio/webm"
+
+    language = request.form.get("language", "en")
+    parsed, model_name = transcribe_civic_audio(
+        audio_bytes=raw,
+        audio_mime=mime,
+        response_language=language,
+    )
+    return success_response(
+        message="Voice recording transcribed.",
+        data={
+            "model_name": model_name,
+            "transcript": parsed.transcript,
+            "language_detected": parsed.language_detected,
         },
     )
 

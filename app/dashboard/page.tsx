@@ -103,7 +103,7 @@ export default function DashboardOverviewPage() {
       <div className="grid-2">
         <div className="card">
           <h2 style={{ fontSize: "1.05rem", fontWeight: 800, color: "var(--forest-ink)", marginBottom: "14px" }}>
-            Complaint Trends (PostgreSQL)
+            Complaint Trends
           </h2>
           {trends.length === 0 ? (
             <p className="text-muted">No complaint trend data recorded yet.</p>
@@ -114,7 +114,7 @@ export default function DashboardOverviewPage() {
 
         <div className="card">
           <h2 style={{ fontSize: "1.05rem", fontWeight: 800, color: "var(--forest-ink)", marginBottom: "14px" }}>
-            Category Distribution (PostgreSQL)
+            Category Distribution
           </h2>
           {categories.length === 0 ? (
             <p className="text-muted">No category data recorded yet.</p>
@@ -135,7 +135,7 @@ export default function DashboardOverviewPage() {
         </div>
         {complaints.length === 0 ? (
           <EmptyState
-            title="No complaints in database"
+            title="No complaints recorded"
             description="Submitted citizen complaints will appear here."
             actionLabel="Report Issue"
             actionHref="/report"

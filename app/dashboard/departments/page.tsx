@@ -42,7 +42,7 @@ export default function DashboardDepartmentsPage() {
   if (items.length === 0) {
     return (
       <EmptyState
-        title="No departments recorded in PostgreSQL"
+        title="No departments configured yet"
         description="Departments added by administrators will appear here with real workload metrics."
       />
     );

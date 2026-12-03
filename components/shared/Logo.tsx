@@ -1,5 +1,4 @@
 import Link from "next/link";
-import { CivicEyeMark } from "./Icons";
 
 interface LogoProps {
   inverted?: boolean;
@@ -13,16 +12,28 @@ export function Logo({ inverted = false, href = "/" }: LogoProps) {
       style={{
         display: "inline-flex",
         alignItems: "center",
-        gap: "10px",
-        fontWeight: 900,
-        fontSize: "1.125rem",
-        letterSpacing: "-0.03em",
-        textTransform: "uppercase",
-        color: inverted ? "#ffffff" : "var(--forest-ink)",
+        textDecoration: "none",
+        ...(inverted
+          ? {
+              backgroundColor: "rgba(255, 255, 255, 0.96)",
+              padding: "5px 12px",
+              borderRadius: "10px",
+              boxShadow: "0 2px 8px rgba(0, 0, 0, 0.14)",
+            }
+          : {}),
       }}
     >
-      <CivicEyeMark size={28} />
-      <span>CIVICEYE</span>
+      {/* eslint-disable-next-line @next/next/no-img-element */}
+      <img
+        src="/assets/CivicEye Location Marker Logo.png"
+        alt="CivicEye Punjab"
+        style={{
+          height: inverted ? "26px" : "34px",
+          width: "auto",
+          objectFit: "contain",
+          display: "block",
+        }}
+      />
     </Link>
   );
 }

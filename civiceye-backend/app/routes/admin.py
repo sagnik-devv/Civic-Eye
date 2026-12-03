@@ -75,6 +75,65 @@ def reject_authority(authority_id: str):
     return success_response(message="Authority marked as rejected.", data={"authority": auth.to_dict()})
 
 
+@admin_bp.post("/authorities/import-csv")
+@require_auth
+@require_roles("administrator", "super_admin")
+def admin_import_authorities_csv():
+    from app.services.authority_seed_service import import_authorities_from_csv
+
+    result = import_authorities_from_csv()
+    db.session.add(
+        AuditLog(
+            user_id=g.current_user.id,
+            action="authority.csv_import",
+            entity_type="authority",
+            entity_id="seed_csv",
+            new_values=result,
+            ip_address=request.remote_addr,
+        )
+    )
+    db.session.commit()
+    return success_response(
+        message="Punjab authority directory CSV imported.",
+        data=result,
+    )
+
+
+@admin_bp.post("/authorities/verify-all")
+@require_auth
+@require_roles("administrator", "super_admin")
+def admin_verify_all_authorities():
+    now = datetime.now(timezone.utc)
+    candidates = Authority.query.filter(
+        Authority.is_active.is_(True),
+        Authority.source_url.isnot(None),
+        Authority.verification_status != "verified",
+    ).all()
+
+    verified_count = 0
+    for auth in candidates:
+        if (auth.source_url or "").strip():
+            auth.verification_status = "verified"
+            auth.last_verified_at = now
+            verified_count += 1
+
+    db.session.add(
+        AuditLog(
+            user_id=g.current_user.id,
+            action="authority.verify_all",
+            entity_type="authority",
+            entity_id="bulk",
+            new_values={"verified_count": verified_count},
+            ip_address=request.remote_addr,
+        )
+    )
+    db.session.commit()
+    return success_response(
+        message=f"Verified {verified_count} authority records with official source URLs.",
+        data={"verified_count": verified_count},
+    )
+
+
 @admin_bp.get("/audit-logs")
 @require_auth
 @require_roles("administrator", "super_admin")

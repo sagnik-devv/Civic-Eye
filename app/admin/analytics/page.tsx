@@ -101,7 +101,7 @@ export default function AdminAnalyticsPage() {
               AI Administrative Period Report
             </h2>
             <p className="text-muted" style={{ fontSize: "0.84rem", marginTop: "2px" }}>
-              Synthesizes real district, department, and SLA metrics from PostgreSQL into an exportable brief.
+              Synthesizes district, department, and resolution metrics into an exportable brief.
             </p>
           </div>
           <div style={{ display: "flex", gap: "8px", flexWrap: "wrap" }}>

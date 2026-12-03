@@ -192,7 +192,7 @@ export default function CitizenComplaintDetailPage() {
               {detail.images.length > 0 && (
                 <div className="card">
                   <h2 style={{ fontSize: "1.1rem", fontWeight: 800, color: "var(--forest-ink)", marginBottom: "14px" }}>
-                    Uploaded Evidence (S3 Signed URLs)
+                    Uploaded Evidence Photos
                   </h2>
                   <div className="grid-2">
                     {detail.images.map((img) =>

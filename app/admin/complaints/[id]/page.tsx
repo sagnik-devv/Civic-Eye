@@ -137,7 +137,7 @@ export default function AdminComplaintDetailPage() {
     return (
       <EmptyState
         title="Complaint not found"
-        description="Unable to load complaint from PostgreSQL."
+        description="Unable to load complaint details. Please try again."
         actionLabel="Back to Complaints"
         actionHref="/admin/complaints"
       />
@@ -171,7 +171,7 @@ export default function AdminComplaintDetailPage() {
           {complaint.ai_analysis && (
             <div className="card" style={{ borderLeft: "4px solid var(--forest-ink)", display: "flex", flexDirection: "column", gap: "8px" }}>
               <h2 style={{ fontSize: "1rem", fontWeight: 800, color: "var(--forest-ink)" }}>
-                Gemini AI Assessment ({complaint.ai_analysis.confidence_score}% confidence)
+                AI Issue Assessment ({complaint.ai_analysis.confidence_score}% confidence)
               </h2>
               <p style={{ fontSize: "0.88rem", color: "var(--charcoal)" }}>
                 {complaint.ai_analysis.generated_description}

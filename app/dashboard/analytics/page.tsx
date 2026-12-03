@@ -70,7 +70,7 @@ export default function DashboardAnalyticsPage() {
     return (
       <EmptyState
         title="Sign in required"
-        description="Sign in as an authority or administrator to view PostgreSQL analytics."
+        description="Sign in as an authority or administrator to view municipal analytics."
         actionLabel="Sign In"
         actionHref="/login"
       />

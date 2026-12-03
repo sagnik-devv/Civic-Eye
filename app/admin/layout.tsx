@@ -157,7 +157,7 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
                 CivicEye Punjab · Admin Portal
               </div>
               <div style={{ fontSize: "0.82rem", color: "var(--slate)" }}>
-                Real-time PostgreSQL operations &amp; staff assignment control
+                Statewide municipal operations &amp; staff assignment control
               </div>
             </div>
           </div>

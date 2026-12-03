@@ -47,7 +47,7 @@ export default function AdminComplaintsListPage() {
       {loading ? (
         <LoadingState rows={3} />
       ) : items.length === 0 ? (
-        <EmptyState title="No complaints found" description="No complaints match the current query in PostgreSQL." />
+        <EmptyState title="No complaints found" description="No complaints match your current search or filter." />
       ) : (
         <div className="table-wrap">
           <table className="table">

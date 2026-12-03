@@ -71,6 +71,7 @@ export interface ApiAuthority {
   handled_categories: string[];
   address?: string | null;
   official_phone?: string | null;
+  official_mobile?: string | null;
   official_email?: string | null;
   official_website?: string | null;
   official_complaint_portal?: string | null;
@@ -78,7 +79,10 @@ export interface ApiAuthority {
   officer_name?: string | null;
   officer_designation?: string | null;
   source_url?: string | null;
+  source_note?: string | null;
+  source_verification_label?: string | null;
   verification_status: string;
+  is_active?: boolean;
   last_verified_at?: string | null;
 }
 
@@ -199,7 +203,7 @@ export function CivicEyeProvider({ children }: { children: React.ReactNode }) {
       setBackendError(null);
       const [distRes, authRes, deptRes] = await Promise.all([
         apiRequest<{ districts: ApiDistrict[] }>("/districts", { auth: false }),
-        apiRequest<{ authorities: ApiAuthority[] }>("/authorities?per_page=100", { auth: false }),
+        apiRequest<{ authorities: ApiAuthority[] }>("/authorities?per_page=250", { auth: false }),
         apiRequest<{ departments: ApiDepartment[] }>("/departments", { auth: false }),
       ]);
       setDistricts(distRes.data.districts || []);

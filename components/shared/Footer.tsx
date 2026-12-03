@@ -104,7 +104,7 @@ export function Footer() {
           }}
         >
           <span>{t.footer.copyright}</span>
-          <span>Prepared for Flask + Gemini Multilingual AI + PostgreSQL + AWS.</span>
+          <span>Dedicated Civic Intelligence &amp; Municipal Governance Platform for Punjab, India.</span>
         </div>
       </div>
     </footer>

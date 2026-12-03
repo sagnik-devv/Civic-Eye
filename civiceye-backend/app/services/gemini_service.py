@@ -12,6 +12,7 @@ from app.schemas.ai_schema import (
     GeminiDuplicateAssessmentOutput,
     GeminiOperationalSummaryOutput,
     GeminiPeriodReportOutput,
+    GeminiVoiceTranscriptOutput,
 )
 
 T = TypeVar("T", bound=BaseModel)
@@ -23,16 +24,37 @@ LANGUAGE_NAMES = {
 }
 
 
+FALLBACK_GEMINI_MODELS = [
+    "gemini-flash-latest",
+    "gemini-flash-lite-latest",
+    "gemini-2.5-flash-lite",
+    "gemini-3-flash-preview",
+]
+
+
 def _get_gemini_config() -> tuple[str, str]:
-    api_key = current_app.config.get("GEMINI_API_KEY")
-    model_name = current_app.config.get("GEMINI_MODEL", "gemini-2.5-flash")
+    api_key = (current_app.config.get("GEMINI_API_KEY") or "").strip()
+    model_name = (current_app.config.get("GEMINI_MODEL") or "gemini-flash-latest").strip()
     if not api_key:
         raise AppError(
-            message="AI analysis is temporarily unavailable. You can still submit your complaint manually.",
+            message="Gemini AI is not configured on the backend (set GEMINI_API_KEY in civiceye-backend/.env).",
             code="AI_SERVICE_UNCONFIGURED",
             status_code=503,
         )
     return api_key, model_name
+
+
+def _strip_schema_defaults(node):
+    """Gemini API rejects 'default' keys in response_schema JSON schemas."""
+    if isinstance(node, dict):
+        return {
+            k: _strip_schema_defaults(v)
+            for k, v in node.items()
+            if k != "default"
+        }
+    if isinstance(node, list):
+        return [_strip_schema_defaults(item) for item in node]
+    return node
 
 
 def _call_gemini_structured(
@@ -41,39 +63,50 @@ def _call_gemini_structured(
     temperature: float = 0.2,
 ) -> tuple[T, str]:
     """Centralized helper to invoke Gemini via google-genai SDK with structured JSON validation."""
-    api_key, model_name = _get_gemini_config()
+    api_key, primary_model = _get_gemini_config()
     client = genai.Client(api_key=api_key)
+    clean_schema = _strip_schema_defaults(schema.model_json_schema())
+
+    candidate_models = [primary_model] + [
+        m for m in FALLBACK_GEMINI_MODELS if m != primary_model
+    ]
 
     last_error = None
-    for _attempt in range(2):
-        try:
-            response = client.models.generate_content(
-                model=model_name,
-                contents=contents,
-                config=types.GenerateContentConfig(
-                    response_mime_type="application/json",
-                    response_schema=schema,
-                    temperature=temperature,
-                ),
-            )
-            raw_text = response.text or ""
-            parsed = schema.model_validate(json.loads(raw_text))
-            return parsed, model_name
-        except (ValidationError, json.JSONDecodeError) as exc:
-            last_error = exc
-        except Exception as exc:
-            raise AppError(
-                message="AI analysis is temporarily unavailable. You can still submit your complaint manually.",
-                code="AI_SERVICE_UNAVAILABLE",
-                details={"reason": type(exc).__name__},
-                status_code=503,
-            )
+    for model_name in candidate_models:
+        for _attempt in range(2):
+            try:
+                response = client.models.generate_content(
+                    model=model_name,
+                    contents=contents,
+                    config=types.GenerateContentConfig(
+                        response_mime_type="application/json",
+                        response_schema=clean_schema,
+                        temperature=temperature,
+                    ),
+                )
+                raw_text = response.text or ""
+                parsed = schema.model_validate(json.loads(raw_text))
+                return parsed, model_name
+            except (ValidationError, json.JSONDecodeError) as exc:
+                last_error = exc
+            except Exception as exc:
+                last_error = exc
+                # Retry next candidate model on transient 503/404 model unavailability
+                break
+
+    if isinstance(last_error, (ValidationError, json.JSONDecodeError)):
+        raise AppError(
+            message="Gemini AI returned an invalid structured response.",
+            code="AI_INVALID_RESPONSE",
+            details={"reason": str(last_error)},
+            status_code=502,
+        )
 
     raise AppError(
-        message="Gemini AI returned an invalid structured response.",
-        code="AI_INVALID_RESPONSE",
-        details={"reason": str(last_error)},
-        status_code=502,
+        message="AI analysis is temporarily unavailable. You can still submit your complaint manually.",
+        code="AI_SERVICE_UNAVAILABLE",
+        details={"reason": type(last_error).__name__ if last_error else "Unknown"},
+        status_code=503,
     )
 
 
@@ -197,3 +230,20 @@ def assess_duplicate_similarity(
         "Return strict JSON matching the schema."
     )
     return _call_gemini_structured([prompt], GeminiDuplicateAssessmentOutput, temperature=0.1)
+
+
+def transcribe_civic_audio(
+    audio_bytes: bytes,
+    audio_mime: str,
+    response_language: str = "en",
+) -> tuple[GeminiVoiceTranscriptOutput, str]:
+    """Transcribes citizen voice complaint audio accurately via Gemini multimodal API."""
+    target_lang = LANGUAGE_NAMES.get(response_language, "English")
+    prompt = (
+        "You are transcribing a citizen's spoken civic complaint in Punjab, India.\n"
+        f"Transcribe the spoken audio clearly and accurately. If helpful, keep the transcript in {target_lang} "
+        "or the exact language spoken (English, Punjabi, or Hindi).\n"
+        "Do not invent words not spoken in the audio. Return strict JSON matching the schema."
+    )
+    contents = [prompt, types.Part.from_bytes(data=audio_bytes, mime_type=audio_mime)]
+    return _call_gemini_structured(contents, GeminiVoiceTranscriptOutput, temperature=0.1)

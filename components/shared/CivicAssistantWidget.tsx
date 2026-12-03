@@ -114,6 +114,14 @@ export function CivicAssistantWidget() {
       ]);
     } catch (err) {
       const msg = err instanceof Error ? err.message : "AI Assistant is temporarily unavailable.";
+      setMessages((prev) => [
+        ...prev,
+        {
+          id: `err-${Date.now()}`,
+          role: "assistant",
+          content: msg,
+        },
+      ]);
       addToast(msg, "error");
     } finally {
       setSending(false);
@@ -289,7 +297,7 @@ export function CivicAssistantWidget() {
                       color: "#4a5f3b",
                     }}
                   >
-                    Thinking with Gemini AI...
+                    Preparing response...
                   </div>
                 )}
               </div>

@@ -60,7 +60,7 @@ export default function DashboardComplaintsPage() {
       {paginated.length === 0 ? (
         <EmptyState
           title={t.common.noResults}
-          description="No complaints found in PostgreSQL matching your current filters."
+          description="No complaints match your current filters."
           actionLabel={t.common.clearFilters}
           onAction={() => {
             setSearch("");

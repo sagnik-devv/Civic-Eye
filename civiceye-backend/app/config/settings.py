@@ -20,7 +20,7 @@ class BaseConfig:
     JWT_TOKEN_LOCATION = ["headers"]
 
     GEMINI_API_KEY = os.getenv("GEMINI_API_KEY", "")
-    GEMINI_MODEL = os.getenv("GEMINI_MODEL", "gemini-2.5-flash")
+    GEMINI_MODEL = os.getenv("GEMINI_MODEL", "gemini-flash-latest")
 
     AWS_ACCESS_KEY_ID = os.getenv("AWS_ACCESS_KEY_ID", "")
     AWS_SECRET_ACCESS_KEY = os.getenv("AWS_SECRET_ACCESS_KEY", "")
@@ -36,6 +36,7 @@ class BaseConfig:
 
     MAIL_PROVIDER_API_KEY = os.getenv("MAIL_PROVIDER_API_KEY", "")
     SMS_PROVIDER_API_KEY = os.getenv("SMS_PROVIDER_API_KEY", "")
+    LOCAL_STORAGE_FALLBACK = os.getenv("LOCAL_STORAGE_FALLBACK", "true").lower() == "true"
 
 
 class DevelopmentConfig(BaseConfig):
@@ -52,6 +53,9 @@ class TestingConfig(BaseConfig):
     JWT_SECRET_KEY = "test-jwt-secret-key-at-least-32-bytes!"
     SQLALCHEMY_DATABASE_URI = os.getenv("TEST_DATABASE_URL", "sqlite:///:memory:")
     RATELIMIT_ENABLED = False
+    GEMINI_API_KEY = ""
+    S3_BUCKET_NAME = ""
+    LOCAL_STORAGE_FALLBACK = False
 
 
 CONFIG_MAP = {

@@ -106,7 +106,7 @@ function MyReportsContent() {
       {filtered.length === 0 ? (
         <EmptyState
           title={t.common.noResults}
-          description="No complaints found in PostgreSQL matching your current filters."
+          description="No complaints match your current filters."
           actionLabel={complaints.length === 0 ? t.nav.reportIssue : t.common.clearFilters}
           actionHref={complaints.length === 0 ? "/report" : undefined}
           onAction={

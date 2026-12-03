@@ -12,7 +12,14 @@ import { EmptyState } from "@/components/shared/EmptyState";
 import { LoadingState } from "@/components/shared/LoadingState";
 import { AlertTriangleIcon, CheckCircleIcon, SearchIcon, ShieldIcon } from "@/components/shared/Icons";
 
-const LEVELS = ["State", "District", "Urban Local Body", "Rural Administration", "Specialised"];
+const DEFAULT_LEVELS = [
+  "District Administration",
+  "Urban Local Body",
+  "Environmental Regulator",
+  "Rural Administration",
+  "State",
+  "Specialised",
+];
 
 export default function AuthoritiesDirectoryPage() {
   const { authorities, districts, loading, backendError, t } = useCivicEye();
@@ -21,6 +28,13 @@ export default function AuthoritiesDirectoryPage() {
   const [level, setLevel] = useState("All");
 
   const districtNames = useMemo(() => districts.map((d) => d.district_name), [districts]);
+  const levelOptions = useMemo(() => {
+    const set = new Set<string>(DEFAULT_LEVELS);
+    authorities.forEach((a) => {
+      if (a.authority_type) set.add(a.authority_type);
+    });
+    return Array.from(set).sort();
+  }, [authorities]);
 
   const filtered = useMemo(() => {
     const q = search.trim().toLowerCase();
@@ -60,20 +74,20 @@ export default function AuthoritiesDirectoryPage() {
           <div className="card" style={{ padding: "16px", marginBottom: "24px", display: "flex", flexWrap: "wrap", gap: "12px", alignItems: "center" }}>
             <SearchBar value={search} onChange={setSearch} placeholder={t.authoritiesPage.searchPlaceholder} />
             <FilterDropdown label="Districts" value={district} options={districtNames} onChange={setDistrict} />
-            <FilterDropdown label="Levels" value={level} options={LEVELS} onChange={setLevel} />
+            <FilterDropdown label="Levels" value={level} options={levelOptions} onChange={setLevel} />
           </div>
 
           {loading ? (
             <LoadingState rows={3} />
           ) : backendError ? (
             <EmptyState
-              title="Backend API unavailable"
+              title="Directory temporarily unavailable"
               description={backendError}
               icon={<AlertTriangleIcon size={22} />}
             />
           ) : filtered.length === 0 ? (
             <EmptyState
-              title={authorities.length === 0 ? "No verified authorities in database yet" : t.common.noResults}
+              title={authorities.length === 0 ? "No verified authorities listed yet" : t.common.noResults}
               description={
                 authorities.length === 0
                   ? "The Punjab authority directory is empty until an administrator adds and verifies official records."

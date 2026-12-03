@@ -26,7 +26,7 @@ export function ImpactSection() {
           <SectionHeading
             eyebrow={t.impact.eyebrow}
             title={t.impact.title}
-            subtitle="Live counts from your connected CivicEye Punjab PostgreSQL database."
+            subtitle="Live civic resolution metrics across all 23 districts of Punjab."
             dark
           />
         </div>

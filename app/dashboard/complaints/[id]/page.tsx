@@ -125,7 +125,7 @@ export default function AuthorityComplaintDetailPage() {
     return (
       <EmptyState
         title="Complaint not found"
-        description="Unable to load this complaint from the backend."
+        description="Unable to load this complaint. Please try again."
         actionLabel="Back to Complaints"
         actionHref="/dashboard/complaints"
       />

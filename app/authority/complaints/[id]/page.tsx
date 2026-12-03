@@ -184,7 +184,7 @@ export default function AuthorityStaffComplaintDetailPage() {
           {complaint.ai_analysis && (
             <div className="card" style={{ borderLeft: "4px solid var(--forest-ink)", display: "flex", flexDirection: "column", gap: "8px" }}>
               <h2 style={{ fontSize: "1rem", fontWeight: 800, color: "var(--forest-ink)" }}>
-                Gemini AI Assessment ({complaint.ai_analysis.confidence_score}% confidence)
+                AI Issue Assessment ({complaint.ai_analysis.confidence_score}% confidence)
               </h2>
               <p style={{ fontSize: "0.88rem", color: "var(--charcoal)" }}>
                 {complaint.ai_analysis.generated_description}

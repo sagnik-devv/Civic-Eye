@@ -34,7 +34,7 @@ export default function DashboardSettingsPage() {
           phone_number: phone.trim() || undefined,
         }),
       });
-      addToast("Profile settings saved to PostgreSQL.", "success");
+      addToast("Profile settings updated.", "success");
     } catch (err) {
       addToast(err instanceof Error ? err.message : "Failed to save settings.", "error");
     } finally {

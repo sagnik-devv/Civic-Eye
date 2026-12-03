@@ -91,3 +91,8 @@ class GeminiDuplicateAssessmentOutput(BaseModel):
     is_likely_duplicate: bool = Field(default=False)
     similarity_score: float = Field(default=0.0, ge=0, le=100)
     reason: str = Field(default="")
+
+
+class GeminiVoiceTranscriptOutput(BaseModel):
+    transcript: str = Field(default="")
+    language_detected: str = Field(default="en")

@@ -97,7 +97,7 @@ export default function DistrictDetailPage() {
                   <h1 className="display-section" style={{ fontSize: "clamp(2rem, 4vw, 3rem)" }}>
                     {data.district.district_name}, PUNJAB.
                   </h1>
-                  <p className="text-muted">Real PostgreSQL statistics for {data.district.district_name}</p>
+                  <p className="text-muted">Live civic metrics for {data.district.district_name}</p>
                 </div>
                 <Button href={`/report?district=${encodeURIComponent(data.district.district_name)}`} variant="primary">
                   {t.districtsPage.reportInDistrict}

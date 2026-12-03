@@ -30,6 +30,9 @@ export const metadata: Metadata = {
   title: "CivicEye Punjab — See the Problem. Drive the Change.",
   description:
     "AI-powered civic intelligence, complaint management, and verified government authority directory exclusively for Punjab, India.",
+  icons: {
+    icon: "/assets/Forest Green Eye Location Pin Logo.png",
+  },
 };
 
 export default function RootLayout({

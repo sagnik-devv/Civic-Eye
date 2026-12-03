@@ -76,7 +76,7 @@ export default function PunjabDistrictsPage() {
           {filtered.length === 0 ? (
             <EmptyState
               title="No Punjab districts loaded"
-              description="Run `flask --app run.py import-punjab-districts` on the backend to populate the 23 official Punjab districts."
+              description="District records are currently unavailable. Please try again shortly."
             />
           ) : (
             <div className="grid-3">

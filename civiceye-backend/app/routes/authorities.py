@@ -21,8 +21,11 @@ def list_authorities():
     department_id = request.args.get("department_id")
     authority_type = request.args.get("authority_type")
     verification_status = request.args.get("verification_status")
+    include_inactive = request.args.get("include_inactive", "false").lower() == "true"
     search = (request.args.get("search") or "").strip()
 
+    if not include_inactive:
+        query = query.filter(Authority.is_active.is_(True))
     if district_id:
         query = query.filter(
             (Authority.district_id == district_id) | (Authority.district_id.is_(None))
@@ -37,7 +40,9 @@ def list_authorities():
         like = f"%{search}%"
         query = query.filter(
             Authority.authority_name.ilike(like)
+            | Authority.officer_designation.ilike(like)
             | Authority.jurisdiction_description.ilike(like)
+            | Authority.official_email.ilike(like)
         )
 
     page = request.args.get("page", 1, type=int)
@@ -72,6 +77,7 @@ def create_authority():
         handled_categories=data.handled_categories,
         address=data.address,
         official_phone=data.official_phone,
+        official_mobile=data.official_mobile,
         official_email=data.official_email,
         official_website=data.official_website,
         official_complaint_portal=data.official_complaint_portal,
@@ -80,7 +86,10 @@ def create_authority():
         officer_designation=data.officer_designation,
         escalation_authority_id=data.escalation_authority_id,
         source_url=data.source_url,
+        source_note=data.source_note,
+        source_verification_label=data.source_verification_label,
         verification_status="unverified",
+        is_active=True,
     )
     db.session.add(auth)
     db.session.flush()
@@ -108,7 +117,9 @@ def update_authority(authority_id: str):
         raise AppError("Authority not found.", "NOT_FOUND", 404)
 
     data = UpdateAuthoritySchema.model_validate(request.get_json(silent=True) or {})
-    for field, val in data.model_dump(exclude_unset=True).items():
+    updates = data.model_dump(exclude_unset=True)
+    previous_values = {k: getattr(auth, k) for k in updates.keys() if hasattr(auth, k)}
+    for field, val in updates.items():
         setattr(auth, field, val)
 
     db.session.add(
@@ -117,12 +128,61 @@ def update_authority(authority_id: str):
             action="authority.update",
             entity_type="authority",
             entity_id=auth.id,
-            new_values=data.model_dump(exclude_unset=True),
+            previous_values=previous_values,
+            new_values=updates,
             ip_address=request.remote_addr,
         )
     )
     db.session.commit()
     return success_response(message="Authority updated.", data={"authority": auth.to_dict()})
+
+
+@authorities_bp.post("/<authority_id>/deactivate")
+@require_auth
+@require_roles("administrator", "super_admin")
+def deactivate_authority(authority_id: str):
+    auth = Authority.query.filter_by(id=authority_id).first()
+    if not auth:
+        raise AppError("Authority not found.", "NOT_FOUND", 404)
+    prev = auth.is_active
+    auth.is_active = False
+    db.session.add(
+        AuditLog(
+            user_id=g.current_user.id,
+            action="authority.deactivate",
+            entity_type="authority",
+            entity_id=auth.id,
+            previous_values={"is_active": prev},
+            new_values={"is_active": False},
+            ip_address=request.remote_addr,
+        )
+    )
+    db.session.commit()
+    return success_response(message="Authority deactivated.", data={"authority": auth.to_dict()})
+
+
+@authorities_bp.post("/<authority_id>/reactivate")
+@require_auth
+@require_roles("administrator", "super_admin")
+def reactivate_authority(authority_id: str):
+    auth = Authority.query.filter_by(id=authority_id).first()
+    if not auth:
+        raise AppError("Authority not found.", "NOT_FOUND", 404)
+    prev = auth.is_active
+    auth.is_active = True
+    db.session.add(
+        AuditLog(
+            user_id=g.current_user.id,
+            action="authority.reactivate",
+            entity_type="authority",
+            entity_id=auth.id,
+            previous_values={"is_active": prev},
+            new_values={"is_active": True},
+            ip_address=request.remote_addr,
+        )
+    )
+    db.session.commit()
+    return success_response(message="Authority reactivated.", data={"authority": auth.to_dict()})
 
 
 @authorities_bp.delete("/<authority_id>")

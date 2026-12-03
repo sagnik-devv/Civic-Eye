@@ -1,4 +1,5 @@
 import os
+from pathlib import Path
 import click
 from dotenv import load_dotenv
 from flask import Flask
@@ -36,7 +37,7 @@ OFFICIAL_PUNJAB_DISTRICTS = [
 
 
 def create_app(env_name: str | None = None) -> Flask:
-    load_dotenv()
+    load_dotenv(Path(__file__).resolve().parents[1] / ".env")
     app = Flask(__name__)
 
     env = env_name or os.getenv("FLASK_ENV", "development")
@@ -120,3 +121,39 @@ def _register_cli(app: Flask):
                 created += 1
         db.session.commit()
         click.echo(f"Imported {created} Punjab districts (23 total expected).")
+
+    @app.cli.command("seed-authorities")
+    def seed_authorities():
+        """Idempotently seeds Punjab authorities from assets/civiceye_punjab_authority_directory_seed.csv."""
+        from app.services.authority_seed_service import import_authorities_from_csv
+
+        result = import_authorities_from_csv()
+        click.echo(
+            f"Authority CSV seed complete: {result['created']} created, "
+            f"{result['skipped_existing']} existing skipped (total rows: {result['total_rows']})."
+        )
+
+    @app.cli.command("verify-seeded-authorities")
+    def verify_seeded_authorities():
+        """Marks all active Punjab authorities & departments with an official source_url as verified."""
+        from datetime import datetime, timezone
+        from app.models.authority import Authority
+        from app.models.department import Department
+
+        now = datetime.now(timezone.utc)
+        auth_count = 0
+        for auth in Authority.query.filter(Authority.is_active.is_(True)).all():
+            if (auth.source_url or "").strip() and auth.verification_status != "verified":
+                auth.verification_status = "verified"
+                auth.last_verified_at = now
+                auth_count += 1
+
+        dept_count = 0
+        for dept in Department.query.all():
+            if (dept.source_url or "").strip() and dept.verification_status != "verified":
+                dept.verification_status = "verified"
+                dept.last_verified_at = now
+                dept_count += 1
+
+        db.session.commit()
+        click.echo(f"Verified {auth_count} authorities and {dept_count} departments with source URLs.")

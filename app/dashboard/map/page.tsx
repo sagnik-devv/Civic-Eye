@@ -84,7 +84,7 @@ export default function DashboardMapPage() {
             Punjab Pins ({filtered.length})
           </h2>
           {filtered.length === 0 ? (
-            <p className="text-muted">No geo-tagged complaints in database.</p>
+            <p className="text-muted">No mapped complaints available yet.</p>
           ) : (
             filtered.map((item) => (
               <button

@@ -1,4 +1,4 @@
-from flask import Blueprint, g, request
+from flask import Blueprint, Response, g, request
 
 from app.extensions import db
 from app.middleware.authentication import require_auth
@@ -189,10 +189,16 @@ def upload_image(complaint_id: str):
     db.session.commit()
 
     return success_response(
-        message="Image uploaded to S3.",
+        message="Image uploaded successfully.",
         data={"image": img.to_dict(signed_url=generate_signed_image_url(storage_key))},
         status_code=201,
     )
+
+
+@complaints_bp.get("/media/<path:storage_key>")
+def serve_local_image(storage_key: str):
+    data, mime = fetch_image_bytes(storage_key)
+    return Response(data, mimetype=mime)
 
 
 @complaints_bp.post("/<complaint_id>/analyse")

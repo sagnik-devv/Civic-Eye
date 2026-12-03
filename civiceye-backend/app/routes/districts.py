@@ -1,4 +1,5 @@
 from flask import Blueprint, g, request
+from sqlalchemy import func
 
 from app.middleware.authentication import optional_auth
 from app.middleware.error_handler import AppError
@@ -10,6 +11,17 @@ from app.utils.pagination import paginate_query
 from app.utils.responses import success_response
 
 districts_bp = Blueprint("districts", __name__, url_prefix="/api/v1/districts")
+
+
+def _find_punjab_district(identifier: str) -> District | None:
+    d = District.query.filter_by(id=identifier, state="Punjab").first()
+    if d:
+        return d
+    normalized = identifier.replace("-", " ").strip().lower()
+    return District.query.filter(
+        District.state == "Punjab",
+        func.lower(District.district_name) == normalized,
+    ).first()
 
 
 @districts_bp.get("")
@@ -24,7 +36,7 @@ def list_districts():
 
 @districts_bp.get("/<district_id>")
 def get_district(district_id: str):
-    district = District.query.filter_by(id=district_id, state="Punjab").first()
+    district = _find_punjab_district(district_id)
     if not district:
         raise AppError("District not found.", "NOT_FOUND", 404)
     return success_response(message="District retrieved.", data={"district": district.to_dict()})
@@ -33,7 +45,7 @@ def get_district(district_id: str):
 @districts_bp.get("/<district_id>/complaints")
 @optional_auth
 def get_district_complaints(district_id: str):
-    district = District.query.filter_by(id=district_id, state="Punjab").first()
+    district = _find_punjab_district(district_id)
     if not district:
         raise AppError("District not found.", "NOT_FOUND", 404)
 
@@ -59,12 +71,13 @@ def get_district_complaints(district_id: str):
 
 @districts_bp.get("/<district_id>/authorities")
 def get_district_authorities(district_id: str):
-    district = District.query.filter_by(id=district_id, state="Punjab").first()
+    district = _find_punjab_district(district_id)
     if not district:
         raise AppError("District not found.", "NOT_FOUND", 404)
 
     authorities = Authority.query.filter(
-        (Authority.district_id == district.id) | (Authority.district_id.is_(None))
+        Authority.is_active.is_(True),
+        (Authority.district_id == district.id) | (Authority.district_id.is_(None)),
     ).order_by(Authority.authority_name).all()
 
     return success_response(
@@ -76,7 +89,7 @@ def get_district_authorities(district_id: str):
 
 @districts_bp.get("/<district_id>/statistics")
 def get_district_statistics(district_id: str):
-    district = District.query.filter_by(id=district_id, state="Punjab").first()
+    district = _find_punjab_district(district_id)
     if not district:
         raise AppError("District not found.", "NOT_FOUND", 404)
 

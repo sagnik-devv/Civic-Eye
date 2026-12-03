@@ -79,7 +79,7 @@ export function ImageUploader({
               Drag &amp; drop a civic issue photograph
             </p>
             <p style={{ color: "var(--slate)", fontSize: "0.875rem", marginTop: "4px" }}>
-              Supports JPG, PNG, and WEBP up to 10MB (stored securely in AWS S3)
+              Supports JPG, PNG, and WEBP up to 10MB
             </p>
           </div>
           <input
