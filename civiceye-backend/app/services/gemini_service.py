@@ -1,8 +1,10 @@
+import io
 import json
 from typing import Type, TypeVar
 from flask import current_app
 from google import genai
 from google.genai import types
+from PIL import Image
 from pydantic import BaseModel, ValidationError
 
 from app.middleware.error_handler import AppError
@@ -25,16 +27,15 @@ LANGUAGE_NAMES = {
 
 
 FALLBACK_GEMINI_MODELS = [
-    "gemini-flash-latest",
     "gemini-flash-lite-latest",
     "gemini-2.5-flash-lite",
-    "gemini-3-flash-preview",
+    "gemini-flash-latest",
 ]
 
 
 def _get_gemini_config() -> tuple[str, str]:
     api_key = (current_app.config.get("GEMINI_API_KEY") or "").strip()
-    model_name = (current_app.config.get("GEMINI_MODEL") or "gemini-flash-latest").strip()
+    model_name = (current_app.config.get("GEMINI_MODEL") or "gemini-flash-lite-latest").strip()
     if not api_key:
         raise AppError(
             message="Gemini AI is not configured on the backend (set GEMINI_API_KEY in civiceye-backend/.env).",
@@ -57,6 +58,20 @@ def _strip_schema_defaults(node):
     return node
 
 
+def _optimize_image_for_gemini(image_bytes: bytes, image_mime: str) -> tuple[bytes, str]:
+    """Shrinks large smartphone photos to <=1024px JPEG so Gemini responds in 2-4s."""
+    try:
+        with Image.open(io.BytesIO(image_bytes)) as img:
+            img.thumbnail((1024, 1024))
+            if img.mode in ("RGBA", "P"):
+                img = img.convert("RGB")
+            buf = io.BytesIO()
+            img.save(buf, format="JPEG", quality=82, optimize=True)
+            return buf.getvalue(), "image/jpeg"
+    except Exception:
+        return image_bytes, image_mime
+
+
 def _call_gemini_structured(
     contents: list,
     schema: Type[T],
@@ -64,7 +79,10 @@ def _call_gemini_structured(
 ) -> tuple[T, str]:
     """Centralized helper to invoke Gemini via google-genai SDK with structured JSON validation."""
     api_key, primary_model = _get_gemini_config()
-    client = genai.Client(api_key=api_key)
+    client = genai.Client(
+        api_key=api_key,
+        http_options=types.HttpOptions(timeout=12_000),
+    )
     clean_schema = _strip_schema_defaults(schema.model_json_schema())
 
     candidate_models = [primary_model] + [
@@ -142,7 +160,8 @@ def analyse_civic_issue(
 
     contents: list = [prompt]
     if image_bytes and image_mime:
-        contents.append(types.Part.from_bytes(data=image_bytes, mime_type=image_mime))
+        opt_bytes, opt_mime = _optimize_image_for_gemini(image_bytes, image_mime)
+        contents.append(types.Part.from_bytes(data=opt_bytes, mime_type=opt_mime))
 
     return _call_gemini_structured(contents, GeminiAnalysisOutput, temperature=0.2)
 

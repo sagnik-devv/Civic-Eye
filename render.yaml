@@ -21,7 +21,7 @@ services:
       - key: GEMINI_API_KEY
         sync: false
       - key: GEMINI_MODEL
-        value: gemini-flash-latest
+        value: gemini-flash-lite-latest
       - key: FRONTEND_ORIGIN
         sync: false
       - key: LOCAL_STORAGE_FALLBACK
