@@ -21,7 +21,6 @@ import {
   CheckCircleIcon,
   CheckIcon,
   MapPinIcon,
-  SparklesIcon,
 } from "@/components/shared/Icons";
 
 const MapView = dynamic(
@@ -338,8 +337,21 @@ function ReportIssueContent() {
     }
   };
 
+  const isBlockedLowSeverity = aiResult?.analysis?.severity === "low";
+
   const goNext = async () => {
     setError("");
+    if (step === 1) {
+      setStep(2);
+      if (!aiResult && !analyzing) {
+        void runGeminiAnalysis();
+      }
+      return;
+    }
+    if (step === 2 && isBlockedLowSeverity) {
+      setError("Low-severity issues cannot be submitted. Go back to upload a valid civic hazard photo.");
+      return;
+    }
     if (step === 3 && !effectiveDistrictId) {
       setError("Please select a Punjab district.");
       return;
@@ -381,6 +393,10 @@ function ReportIssueContent() {
   };
 
   const handleSubmitReport = async () => {
+    if (isBlockedLowSeverity) {
+      setError("Low-severity issues cannot be submitted.");
+      return;
+    }
     setError("");
     setSubmitting(true);
     try {
@@ -536,11 +552,14 @@ function ReportIssueContent() {
                   onSelect={(file, previewUrl) => {
                     setImageFile(file);
                     setImagePreview(previewUrl);
+                    setAiResult(null);
+                    setAiError(null);
                   }}
                   onRemove={() => {
                     setImageFile(null);
                     setImagePreview("");
                     setAiResult(null);
+                    setAiError(null);
                   }}
                 />
               </div>
@@ -552,11 +571,33 @@ function ReportIssueContent() {
                   <h2 style={{ fontSize: "1.25rem", fontWeight: 800, color: "var(--forest-ink)" }}>
                     {t.report.step2Title}
                   </h2>
-                  <Button type="button" variant="primary" size="sm" disabled={analyzing} onClick={runGeminiAnalysis}>
-                    <SparklesIcon size={15} />
-                    {analyzing ? "Analysing Issue..." : "Run AI Assessment"}
-                  </Button>
+                  {analyzing && (
+                    <span className="badge status-ai-analysed">Analysing automatically...</span>
+                  )}
                 </div>
+
+                {analyzing && (
+                  <div className="card-fog" style={{ fontSize: "0.9rem", color: "var(--forest-ink)", fontWeight: 600 }}>
+                    Scanning uploaded evidence and assessing severity...
+                  </div>
+                )}
+
+                {isBlockedLowSeverity && (
+                  <div
+                    style={{
+                      backgroundColor: "#fdeced",
+                      border: "1.5px solid var(--alarm-red)",
+                      borderRadius: "var(--radius-md)",
+                      padding: "14px 16px",
+                      color: "#7a1116",
+                      fontSize: "0.9rem",
+                      fontWeight: 600,
+                    }}
+                  >
+                    <strong>Submission Blocked — Low Severity Detected:</strong> This issue was assessed as{" "}
+                    <strong>LOW</strong> severity and cannot be submitted. Please go back and upload clearer evidence of an actionable civic hazard.
+                  </div>
+                )}
 
                 {aiError && (
                   <div
@@ -908,12 +949,22 @@ function ReportIssueContent() {
               </Button>
 
               {step < 5 ? (
-                <Button type="button" variant="primary" disabled={analyzing} onClick={goNext}>
+                <Button
+                  type="button"
+                  variant="primary"
+                  disabled={analyzing || (step >= 2 && isBlockedLowSeverity)}
+                  onClick={goNext}
+                >
                   {t.common.continue}
                   <ArrowRightIcon size={16} />
                 </Button>
               ) : (
-                <Button type="button" variant="primary" disabled={submitting} onClick={handleSubmitReport}>
+                <Button
+                  type="button"
+                  variant="primary"
+                  disabled={submitting || isBlockedLowSeverity}
+                  onClick={handleSubmitReport}
+                >
                   {submitting ? t.common.submitting : t.common.submitReport}
                   <CheckIcon size={16} />
                 </Button>
