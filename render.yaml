@@ -1,0 +1,34 @@
+services:
+  - type: web
+    name: civiceye-punjab-api
+    runtime: python
+    rootDir: civiceye-backend
+    buildCommand: pip install -r requirements.txt
+    preDeployCommand: flask --app run.py db upgrade && flask --app run.py import-punjab-districts && flask --app run.py seed-authorities && flask --app run.py verify-seeded-authorities
+    startCommand: gunicorn --bind 0.0.0.0:$PORT --workers 2 --timeout 120 run:app
+    healthCheckPath: /api/v1/health
+    envVars:
+      - key: FLASK_ENV
+        value: production
+      - key: SECRET_KEY
+        generateValue: true
+      - key: JWT_SECRET_KEY
+        generateValue: true
+      - key: DATABASE_URL
+        fromDatabase:
+          name: civiceye-punjab-db
+          property: connectionString
+      - key: GEMINI_API_KEY
+        sync: false
+      - key: GEMINI_MODEL
+        value: gemini-flash-latest
+      - key: FRONTEND_ORIGIN
+        sync: false
+      - key: LOCAL_STORAGE_FALLBACK
+        value: "true"
+
+databases:
+  - name: civiceye-punjab-db
+    databaseName: civiceye
+    user: civiceye
+    plan: free

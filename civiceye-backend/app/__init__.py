@@ -50,11 +50,16 @@ def create_app(env_name: str | None = None) -> Flask:
     migrate.init_app(app, db)
     jwt.init_app(app)
     limiter.init_app(app)
+    allowed_origins = [
+        o.strip()
+        for o in str(app.config.get("FRONTEND_ORIGIN", "http://localhost:3000")).split(",")
+        if o.strip()
+    ]
     cors.init_app(
         app,
         resources={
             r"/api/v1/*": {
-                "origins": [app.config["FRONTEND_ORIGIN"]],
+                "origins": allowed_origins,
                 "methods": ["GET", "POST", "PATCH", "DELETE", "OPTIONS"],
                 "allow_headers": ["Content-Type", "Authorization"],
             }
