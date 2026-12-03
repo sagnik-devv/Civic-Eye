@@ -1063,4 +1063,100 @@ button {
   }
 }
 
+/* ==========================================================================
+   MOBILE-NATIVE PWA & TOUCH ENHANCEMENTS
+   ========================================================================== */
+
+html,
+body {
+  -webkit-tap-highlight-color: transparent;
+  overscroll-behavior-y: contain;
+}
+
+button,
+a,
+[role="button"] {
+  touch-action: manipulation;
+}
+
+.mobile-bottom-nav {
+  display: none;
+}
+
+.mobile-install-banner {
+  position: fixed;
+  left: 12px;
+  right: 12px;
+  bottom: calc(4.75rem + env(safe-area-inset-bottom));
+  z-index: 95;
+  background-color: var(--forest-ink);
+  border: 1px solid rgba(159, 232, 112, 0.35);
+  border-radius: 16px;
+  padding: 10px 14px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  box-shadow: 0 12px 30px rgba(0, 0, 0, 0.25);
+}
+
+@media (max-width: 767px) {
+  body {
+    padding-bottom: calc(4.5rem + env(safe-area-inset-bottom));
+  }
+
+  .input,
+  .select,
+  .textarea {
+    font-size: 16px;
+    min-height: 44px;
+  }
+
+  .btn {
+    min-height: 44px;
+  }
+
+  .civic-assistant-fab {
+    bottom: calc(4.85rem + env(safe-area-inset-bottom)) !important;
+    right: 0.9rem !important;
+  }
+
+  .mobile-bottom-nav {
+    display: grid;
+    grid-template-columns: repeat(5, 1fr);
+    position: fixed;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    z-index: 85;
+    background-color: rgba(255, 255, 255, 0.96);
+    backdrop-filter: blur(12px);
+    -webkit-backdrop-filter: blur(12px);
+    border-top: 1px solid var(--border-subtle);
+    padding: 6px 4px calc(6px + env(safe-area-inset-bottom));
+    box-shadow: 0 -4px 18px rgba(22, 51, 0, 0.08);
+  }
+
+  .mobile-bottom-nav-item {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 3px;
+    padding: 4px 2px;
+    color: var(--slate);
+    text-decoration: none;
+    font-size: 0.68rem;
+    font-weight: 600;
+    border-radius: 10px;
+    transition: color 140ms ease, background-color 140ms ease;
+  }
+
+  .mobile-bottom-nav-item.active {
+    color: var(--forest-ink);
+    background-color: var(--linen-mist);
+    font-weight: 800;
+  }
+}
+
 

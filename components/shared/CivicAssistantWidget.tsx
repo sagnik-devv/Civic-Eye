@@ -130,6 +130,7 @@ export function CivicAssistantWidget() {
 
   return (
     <div
+      className="civic-assistant-fab"
       style={{
         position: "fixed",
         right: "1.25rem",
