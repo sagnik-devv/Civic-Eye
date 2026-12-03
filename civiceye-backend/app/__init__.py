@@ -87,9 +87,9 @@ def _register_cli(app: Flask):
         name = os.getenv("SUPER_ADMIN_NAME", "").strip()
         password = os.getenv("SUPER_ADMIN_PASSWORD", "")
 
-        if not email or not name or len(password) < 12:
+        if not email or not name or len(password) < 8:
             raise click.ClickException(
-                "Set SUPER_ADMIN_EMAIL, SUPER_ADMIN_NAME, and SUPER_ADMIN_PASSWORD (min 12 chars) in the environment."
+                "Set SUPER_ADMIN_EMAIL, SUPER_ADMIN_NAME, and SUPER_ADMIN_PASSWORD (min 8 chars) in the environment."
             )
 
         if User.query.filter_by(email=email).first():
