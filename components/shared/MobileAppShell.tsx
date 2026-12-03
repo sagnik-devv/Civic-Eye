@@ -2,7 +2,7 @@
 
 import React, { useEffect, useState } from "react";
 import Link from "next/link";
-import { usePathname } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import { useCivicEye } from "@/lib/store";
 import {
   CameraIcon,
@@ -21,9 +21,11 @@ const HIDE_NAV_PREFIXES = ["/admin", "/authority", "/dashboard", "/login", "/reg
 
 export function MobileAppShell() {
   const pathname = usePathname() || "/";
-  const { user } = useCivicEye();
+  const router = useRouter();
+  const { user, logoutUser, addToast } = useCivicEye();
   const [installEvent, setInstallEvent] = useState<BeforeInstallPromptEvent | null>(null);
   const [dismissedInstall, setDismissedInstall] = useState(false);
+  const [accountSheetOpen, setAccountSheetOpen] = useState(false);
 
   useEffect(() => {
     if (typeof window === "undefined") return;
@@ -51,16 +53,25 @@ export function MobileAppShell() {
     }
   };
 
+  const handleSignOut = async () => {
+    await logoutUser();
+    setAccountSheetOpen(false);
+    addToast("Signed out successfully.", "success");
+    router.push("/");
+  };
+
+  const portalHref =
+    user?.role === "super_admin" || user?.role === "administrator"
+      ? "/admin/dashboard"
+      : user?.role === "authority"
+      ? "/authority/dashboard"
+      : "/my-reports";
+
   const navItems = [
     { href: "/", label: "Home", icon: MapPinIcon },
     { href: "/report", label: "Report", icon: CameraIcon },
     { href: "/my-reports", label: "Reports", icon: FileTextIcon },
     { href: "/authorities", label: "Directory", icon: ShieldIcon },
-    {
-      href: user ? (user.role === "super_admin" || user.role === "administrator" ? "/admin/dashboard" : user.role === "authority" ? "/authority/dashboard" : "/my-reports") : "/login",
-      label: user ? "Account" : "Sign In",
-      icon: UserIcon,
-    },
   ];
 
   return (
@@ -115,6 +126,78 @@ export function MobileAppShell() {
         </div>
       )}
 
+      {accountSheetOpen && user && (
+        <div
+          role="dialog"
+          aria-label="Account Menu"
+          onClick={() => setAccountSheetOpen(false)}
+          style={{
+            position: "fixed",
+            inset: 0,
+            zIndex: 100,
+            backgroundColor: "rgba(14, 15, 12, 0.45)",
+            display: "flex",
+            alignItems: "flex-end",
+            justifyContent: "center",
+          }}
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            style={{
+              width: "100%",
+              maxWidth: "480px",
+              backgroundColor: "#ffffff",
+              borderTopLeftRadius: "22px",
+              borderTopRightRadius: "22px",
+              padding: "20px 18px calc(24px + env(safe-area-inset-bottom))",
+              boxShadow: "0 -12px 32px rgba(0, 0, 0, 0.18)",
+              display: "flex",
+              flexDirection: "column",
+              gap: "12px",
+            }}
+          >
+            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", borderBottom: "1px solid var(--fog)", paddingBottom: "10px" }}>
+              <div>
+                <div style={{ fontWeight: 800, color: "var(--forest-ink)", fontSize: "1rem" }}>{user.full_name}</div>
+                <div style={{ fontSize: "0.8rem", color: "var(--slate)" }}>{user.email} · {user.role.replace("_", " ")}</div>
+              </div>
+              <button
+                type="button"
+                onClick={() => setAccountSheetOpen(false)}
+                aria-label="Close Account Menu"
+                style={{ background: "transparent", border: "none", fontSize: "1.1rem", cursor: "pointer", padding: "6px" }}
+              >
+                ✕
+              </button>
+            </div>
+
+            <Link
+              href={portalHref}
+              onClick={() => setAccountSheetOpen(false)}
+              className="btn btn-secondary"
+              style={{ width: "100%", justifyContent: "center" }}
+            >
+              {user.role === "citizen" ? "View My Reports" : "Open Portal Dashboard"}
+            </Link>
+
+            <button
+              type="button"
+              onClick={handleSignOut}
+              className="btn btn-primary"
+              style={{
+                width: "100%",
+                justifyContent: "center",
+                backgroundColor: "#cb272f",
+                borderColor: "#cb272f",
+                color: "#ffffff",
+              }}
+            >
+              Sign Out
+            </button>
+          </div>
+        </div>
+      )}
+
       {!hideBottomNav && (
         <nav className="mobile-bottom-nav" aria-label="Mobile Navigation">
           {navItems.map((item) => {
@@ -131,6 +214,26 @@ export function MobileAppShell() {
               </Link>
             );
           })}
+
+          {user ? (
+            <button
+              type="button"
+              onClick={() => setAccountSheetOpen(true)}
+              className={`mobile-bottom-nav-item${accountSheetOpen ? " active" : ""}`}
+              style={{ background: accountSheetOpen ? "var(--linen-mist)" : "transparent", border: "none", cursor: "pointer" }}
+            >
+              <UserIcon size={19} />
+              <span>Account</span>
+            </button>
+          ) : (
+            <Link
+              href="/login"
+              className={`mobile-bottom-nav-item${pathname.startsWith("/login") ? " active" : ""}`}
+            >
+              <UserIcon size={19} />
+              <span>Sign In</span>
+            </Link>
+          )}
         </nav>
       )}
     </>
