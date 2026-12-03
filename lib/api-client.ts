@@ -92,19 +92,37 @@ export async function apiRequest<T = unknown>(
     }
   }
 
-  let res = await fetch(`${API_BASE}${path}`, {
-    ...rest,
-    headers: reqHeaders,
-  });
+  const executeFetch = async () => {
+    try {
+      return await fetch(`${API_BASE}${path}`, {
+        ...rest,
+        headers: reqHeaders,
+      });
+    } catch (firstErr) {
+      // Retry once after 1.5s if Render free tier was waking up or mobile connection blipped
+      await new Promise((r) => setTimeout(r, 1500));
+      try {
+        return await fetch(`${API_BASE}${path}`, {
+          ...rest,
+          headers: reqHeaders,
+        });
+      } catch {
+        const msg =
+          firstErr instanceof Error && firstErr.message && firstErr.message !== "Load failed"
+            ? firstErr.message
+            : "Connection interrupted while reaching server. Please wait a moment and try again.";
+        throw new ApiError(msg, "NETWORK_ERROR", 0);
+      }
+    }
+  };
+
+  let res = await executeFetch();
 
   if (res.status === 401 && auth) {
     const renewed = await refreshAccessToken();
     if (renewed) {
       reqHeaders.set("Authorization", `Bearer ${renewed}`);
-      res = await fetch(`${API_BASE}${path}`, {
-        ...rest,
-        headers: reqHeaders,
-      });
+      res = await executeFetch();
     }
   }
 

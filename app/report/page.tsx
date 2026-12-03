@@ -982,7 +982,7 @@ export default function ReportIssuePage() {
     <>
       <AnnouncementBar />
       <Navbar />
-      <main className="section" style={{ backgroundColor: "var(--fog-light)", minHeight: "80vh" }}>
+      <main className="section" style={{ backgroundColor: "var(--fog-light)", minHeight: "80vh", paddingBottom: "96px" }}>
         <Suspense fallback={<div className="container">Loading...</div>}>
           <ReportIssueContent />
         </Suspense>

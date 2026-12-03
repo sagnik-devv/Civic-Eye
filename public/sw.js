@@ -1,4 +1,4 @@
-const CACHE_NAME = "civiceye-punjab-v1";
+const CACHE_NAME = "civiceye-punjab-v2";
 const STATIC_ASSETS = ["/icon.png", "/apple-icon.png"];
 
 self.addEventListener("install", (event) => {
@@ -22,9 +22,11 @@ self.addEventListener("activate", (event) => {
 self.addEventListener("fetch", (event) => {
   if (event.request.method !== "GET") return;
   const url = new URL(event.request.url);
-  if (url.pathname.startsWith("/api/")) return;
-
-  event.respondWith(
-    fetch(event.request).catch(() => caches.match(event.request))
-  );
+  // Never intercept API calls or HTML page navigations so deployments update immediately
+  if (url.pathname.startsWith("/api/") || event.request.mode === "navigate") return;
+  if (STATIC_ASSETS.includes(url.pathname)) {
+    event.respondWith(
+      caches.match(event.request).then((cached) => cached || fetch(event.request))
+    );
+  }
 });
