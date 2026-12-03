@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 420" fill="none">
+  <rect width="640" height="420" fill="#E2F6D5"/>
+  <rect y="300" width="640" height="120" fill="#454745"/>
+  <!-- Bus Shelter / Public Infra -->
+  <rect x="145" y="110" width="350" height="190" rx="8" fill="#FFFFFF" stroke="#163300" stroke-width="6"/>
+  <rect x="130" y="96" width="380" height="20" rx="6" fill="#163300"/>
+  <rect x="180" y="145" width="120" height="115" rx="4" fill="#E8EBE6"/>
+  <path d="M195 160L275 245M260 155L205 240" stroke="#CB272F" stroke-width="4" stroke-linecap="round"/>
+  <rect x="330" y="220" width="135" height="18" rx="4" fill="#054D28"/>
+</svg>

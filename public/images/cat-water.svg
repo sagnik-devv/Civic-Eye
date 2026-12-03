@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 420" fill="none">
+  <rect width="640" height="420" fill="#232622"/>
+  <rect y="0" width="640" height="110" fill="#E8EBE6"/>
+  <rect y="110" width="640" height="14" fill="#868685"/>
+  <!-- Waterlogged Pool -->
+  <ellipse cx="320" cy="285" rx="260" ry="92" fill="#0B4C72"/>
+  <ellipse cx="320" cy="280" rx="220" ry="70" fill="#13699B" fill-opacity="0.65"/>
+  <path d="M165 268C225 256 395 256 465 270" stroke="#E2F6D5" stroke-opacity="0.55" stroke-width="4" stroke-linecap="round"/>
+  <path d="M215 304C275 294 375 294 425 306" stroke="#E2F6D5" stroke-opacity="0.4" stroke-width="3" stroke-linecap="round"/>
+  <circle cx="250" cy="272" r="14" stroke="#E2F6D5" stroke-opacity="0.45" stroke-width="2"/>
+</svg>

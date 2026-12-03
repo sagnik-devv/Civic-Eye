@@ -1,0 +1,199 @@
+import json
+from typing import Type, TypeVar
+from flask import current_app
+from google import genai
+from google.genai import types
+from pydantic import BaseModel, ValidationError
+
+from app.middleware.error_handler import AppError
+from app.schemas.ai_schema import (
+    GeminiAnalysisOutput,
+    GeminiAssistantOutput,
+    GeminiDuplicateAssessmentOutput,
+    GeminiOperationalSummaryOutput,
+    GeminiPeriodReportOutput,
+)
+
+T = TypeVar("T", bound=BaseModel)
+
+LANGUAGE_NAMES = {
+    "en": "English",
+    "pa": "Punjabi (Gurmukhi script)",
+    "hi": "Hindi (Devanagari script)",
+}
+
+
+def _get_gemini_config() -> tuple[str, str]:
+    api_key = current_app.config.get("GEMINI_API_KEY")
+    model_name = current_app.config.get("GEMINI_MODEL", "gemini-2.5-flash")
+    if not api_key:
+        raise AppError(
+            message="AI analysis is temporarily unavailable. You can still submit your complaint manually.",
+            code="AI_SERVICE_UNCONFIGURED",
+            status_code=503,
+        )
+    return api_key, model_name
+
+
+def _call_gemini_structured(
+    contents: list,
+    schema: Type[T],
+    temperature: float = 0.2,
+) -> tuple[T, str]:
+    """Centralized helper to invoke Gemini via google-genai SDK with structured JSON validation."""
+    api_key, model_name = _get_gemini_config()
+    client = genai.Client(api_key=api_key)
+
+    last_error = None
+    for _attempt in range(2):
+        try:
+            response = client.models.generate_content(
+                model=model_name,
+                contents=contents,
+                config=types.GenerateContentConfig(
+                    response_mime_type="application/json",
+                    response_schema=schema,
+                    temperature=temperature,
+                ),
+            )
+            raw_text = response.text or ""
+            parsed = schema.model_validate(json.loads(raw_text))
+            return parsed, model_name
+        except (ValidationError, json.JSONDecodeError) as exc:
+            last_error = exc
+        except Exception as exc:
+            raise AppError(
+                message="AI analysis is temporarily unavailable. You can still submit your complaint manually.",
+                code="AI_SERVICE_UNAVAILABLE",
+                details={"reason": type(exc).__name__},
+                status_code=503,
+            )
+
+    raise AppError(
+        message="Gemini AI returned an invalid structured response.",
+        code="AI_INVALID_RESPONSE",
+        details={"reason": str(last_error)},
+        status_code=502,
+    )
+
+
+def analyse_civic_issue(
+    description: str,
+    response_language: str = "en",
+    image_bytes: bytes | None = None,
+    image_mime: str | None = None,
+) -> tuple[GeminiAnalysisOutput, str]:
+    """
+    Calls the official Google Gemini API via google-genai SDK.
+    Returns validated GeminiAnalysisOutput and the model name used.
+    Never returns fabricated AI responses if Gemini is unconfigured or unavailable.
+    """
+    target_lang = LANGUAGE_NAMES.get(response_language, "English")
+
+    prompt = (
+        "You are CivicEye AI, an urban and rural civic infrastructure analyst for Punjab, India.\n"
+        f"Citizen complaint description:\n\"\"\"{description}\"\"\"\n\n"
+        f"Write 'description', 'severity_reason', 'safety_concern', 'safety_concerns', "
+        f"'recommended_action', 'additional_evidence_required', 'additional_details', and 'citizen_summary' in {target_lang}.\n"
+        "Set 'is_civic_issue' to true only if this appears to be a genuine civic/municipal issue; false if unrelated or spam.\n"
+        "Keep 'category' as one of: Road Damage, Garbage Accumulation, Waterlogging, "
+        "Water Supply, Sewerage, Broken Streetlights, Public Infrastructure, Electricity, Sanitation, Other.\n"
+        "Keep 'severity' strictly lowercase as one of: low, medium, high, critical.\n"
+        "Keep 'image_quality' strictly lowercase as one of: clear, moderate, blurry, unclear, none.\n"
+        "Set both 'confidence' and 'confidence_score' from 0 to 100.\n"
+        "Set 'suggested_department' and 'recommended_department' to the most relevant Punjab municipal department "
+        "(e.g., Public Works / Roads, Solid Waste & Sanitation, Water Supply & Sewerage, Street Lighting & Electrical, Drainage & Flood Control).\n"
+        "Do not fabricate official phone numbers, emails, or person names.\n"
+        "Return strict JSON matching the schema."
+    )
+
+    contents: list = [prompt]
+    if image_bytes and image_mime:
+        contents.append(types.Part.from_bytes(data=image_bytes, mime_type=image_mime))
+
+    return _call_gemini_structured(contents, GeminiAnalysisOutput, temperature=0.2)
+
+
+def generate_assistant_reply(
+    user_message: str,
+    user_role: str,
+    response_language: str,
+    user_complaints_context: list[dict],
+    conversation_history: list[dict],
+) -> tuple[GeminiAssistantOutput, str]:
+    """
+    Generates an AI Civic Assistant reply grounded strictly in the user's real DB complaints.
+    """
+    target_lang = LANGUAGE_NAMES.get(response_language, "English")
+
+    history_text = "\n".join(
+        f"{m.get('role', 'user').upper()}: {m.get('content', '')}"
+        for m in conversation_history[-8:]
+    )
+
+    prompt = (
+        "You are the CivicEye Punjab AI Civic Assistant.\n"
+        f"User Role: {user_role}\n"
+        f"Respond strictly in {target_lang}.\n"
+        "You may ONLY reference complaint IDs, statuses, departments, and dates present in the REAL DATABASE CONTEXT below.\n"
+        "CRITICAL: Never invent complaint IDs, staff names, phone numbers, email addresses, resolution timelines, or unverified Punjab authorities.\n"
+        "If the user asks about a complaint not in their context, state clearly that you only have access to their visible records.\n\n"
+        f"REAL DATABASE CONTEXT (user's complaints):\n{json.dumps(user_complaints_context, ensure_ascii=False)}\n\n"
+        f"RECENT CONVERSATION:\n{history_text or 'None'}\n\n"
+        f"USER MESSAGE:\n\"\"\"{user_message}\"\"\"\n\n"
+        "Return strict JSON matching the schema."
+    )
+    return _call_gemini_structured([prompt], GeminiAssistantOutput, temperature=0.25)
+
+
+def generate_operational_summary(
+    stats_payload: dict,
+    response_language: str = "en",
+) -> tuple[GeminiOperationalSummaryOutput, str]:
+    """Generates an executive operational summary strictly from SQL-aggregated PostgreSQL metrics."""
+    target_lang = LANGUAGE_NAMES.get(response_language, "English")
+    prompt = (
+        "You are CivicEye Punjab Municipal Intelligence Analyst assisting a state/district administrator.\n"
+        f"Respond in {target_lang}.\n"
+        "Analyze ONLY the real SQL-aggregated metrics below. Do not invent numbers, districts, or staff names not present in the payload.\n\n"
+        f"REAL POSTGRESQL METRICS:\n{json.dumps(stats_payload, ensure_ascii=False)}\n\n"
+        "Provide a concise executive_summary, top_hotspots, urgent_risks, department_bottlenecks, and concrete recommended_actions.\n"
+        "Return strict JSON matching the schema."
+    )
+    return _call_gemini_structured([prompt], GeminiOperationalSummaryOutput, temperature=0.2)
+
+
+def generate_period_report(
+    stats_payload: dict,
+    start_date: str,
+    end_date: str,
+    response_language: str = "en",
+) -> tuple[GeminiPeriodReportOutput, str]:
+    """Generates a structured administrative period report strictly from real PostgreSQL aggregates."""
+    target_lang = LANGUAGE_NAMES.get(response_language, "English")
+    prompt = (
+        "You are CivicEye Punjab Municipal Reporting Analyst.\n"
+        f"Generate a formal administrative report for period {start_date} to {end_date} in {target_lang}.\n"
+        "Use ONLY the verified PostgreSQL metrics below. Never invent numbers or outcomes.\n\n"
+        f"VERIFIED METRICS:\n{json.dumps(stats_payload, ensure_ascii=False)}\n\n"
+        "Return strict JSON matching the schema."
+    )
+    return _call_gemini_structured([prompt], GeminiPeriodReportOutput, temperature=0.2)
+
+
+def assess_duplicate_similarity(
+    new_description: str,
+    new_category: str,
+    candidates: list[dict],
+) -> tuple[GeminiDuplicateAssessmentOutput, str]:
+    """Checks semantic similarity between a draft complaint and nearby recent DB complaints."""
+    prompt = (
+        "Compare the draft Punjab civic complaint against existing nearby complaints from PostgreSQL.\n"
+        f"Draft Category: {new_category}\n"
+        f"Draft Description: \"\"\"{new_description}\"\"\"\n\n"
+        f"Nearby Existing Complaints:\n{json.dumps(candidates, ensure_ascii=False)}\n\n"
+        "Determine if the draft likely describes the same physical civic issue (is_likely_duplicate boolean), "
+        "a similarity_score from 0 to 100, and a brief factual reason.\n"
+        "Return strict JSON matching the schema."
+    )
+    return _call_gemini_structured([prompt], GeminiDuplicateAssessmentOutput, temperature=0.1)

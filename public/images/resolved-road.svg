@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 420" fill="none">
+  <rect width="640" height="420" fill="#232622"/>
+  <rect y="0" width="640" height="72" fill="#E8EBE6"/>
+  <rect y="72" width="640" height="12" fill="#868685"/>
+  <rect x="48" y="210" width="110" height="14" rx="4" fill="#E8EBE6" fill-opacity="0.8"/>
+  <rect x="240" y="210" width="110" height="14" rx="4" fill="#E8EBE6" fill-opacity="0.8"/>
+  <rect x="432" y="210" width="110" height="14" rx="4" fill="#E8EBE6" fill-opacity="0.8"/>
+  <!-- Freshly Paved Patch -->
+  <rect x="195" y="242" width="245" height="100" rx="14" fill="#2E322C" stroke="#9FE870" stroke-width="3"/>
+  <circle cx="318" cy="292" r="22" fill="#9FE870"/>
+  <path d="M308 292L315 299L329 285" stroke="#163300" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>

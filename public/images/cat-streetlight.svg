@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 420" fill="none">
+  <rect width="640" height="420" fill="#0E0F0C"/>
+  <rect y="315" width="640" height="105" fill="#1D201B"/>
+  <!-- Pole -->
+  <rect x="312" y="75" width="14" height="245" fill="#6A6C6A"/>
+  <path d="M319 82H215" stroke="#6A6C6A" stroke-width="10" stroke-linecap="round"/>
+  <!-- Broken Fixture -->
+  <rect x="190" y="88" width="46" height="16" rx="6" transform="rotate(-14 190 88)" fill="#454745"/>
+  <path d="M208 106L198 134" stroke="#CB272F" stroke-width="3" stroke-dasharray="4 4"/>
+  <circle cx="205" cy="100" r="32" stroke="#CB272F" stroke-opacity="0.45" stroke-width="2" stroke-dasharray="6 4"/>
+</svg>
