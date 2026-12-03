@@ -2,10 +2,10 @@ services:
   - type: web
     name: civiceye-punjab-api
     runtime: python
+    plan: free
     rootDir: civiceye-backend
     buildCommand: pip install -r requirements.txt
-    preDeployCommand: flask --app run.py db upgrade && flask --app run.py import-punjab-districts && flask --app run.py seed-authorities && flask --app run.py verify-seeded-authorities
-    startCommand: gunicorn --bind 0.0.0.0:$PORT --workers 2 --timeout 120 run:app
+    startCommand: flask --app run.py db upgrade && flask --app run.py import-punjab-districts && flask --app run.py seed-authorities && flask --app run.py verify-seeded-authorities && gunicorn --bind 0.0.0.0:$PORT --workers 2 --timeout 120 run:app
     healthCheckPath: /api/v1/health
     envVars:
       - key: FLASK_ENV
