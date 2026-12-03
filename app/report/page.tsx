@@ -411,14 +411,7 @@ function ReportIssueContent() {
         </p>
       </div>
 
-      <div
-        style={{
-          display: "grid",
-          gridTemplateColumns: "repeat(5, minmax(0, 1fr))",
-          gap: "8px",
-          marginBottom: "28px",
-        }}
-      >
+      <div className="report-stepper">
         {t.report.steps.map((label, idx) => {
           const stepNum = idx + 1;
           const completed = submittedComplaint !== null || step > stepNum;
@@ -426,23 +419,14 @@ function ReportIssueContent() {
           return (
             <div
               key={label}
+              className="report-step-pill"
               style={{
-                padding: "10px 8px",
-                borderRadius: "var(--radius-md)",
                 backgroundColor: current
                   ? "var(--forest-ink)"
                   : completed
                   ? "var(--lime-voltage)"
                   : "var(--paper)",
                 color: current ? "#ffffff" : "var(--forest-ink)",
-                border: "1px solid var(--border-subtle)",
-                fontSize: "0.75rem",
-                fontWeight: 700,
-                display: "flex",
-                alignItems: "center",
-                justifyContent: "center",
-                gap: "5px",
-                textAlign: "center",
               }}
             >
               {completed ? <CheckIcon size={14} /> : <span>{stepNum}.</span>}
